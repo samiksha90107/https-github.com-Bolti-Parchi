@@ -1,0 +1,18 @@
+{
+  "name": "bolti-parchi",
+  "version": "1.0.0",
+  "description": "Voice calls that tell patients which medicine to take, in their own language, identified by raised dots on the packet.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js",
+    "test": "node test/logic.test.js && node test/langs.test.js"
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": {
+    "htm": "3.1.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

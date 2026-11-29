@@ -1,0 +1,17 @@
+services:
+  bolti-parchi:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      # Optional. Leave empty and the app still works (it shows "key not set" and uses built-in rules).
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      # Optional: ring real phones through Twilio. Leave empty and calls play on the screen ("phone: key not set").
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
+      - TWILIO_FROM=${TWILIO_FROM:-}
+      - PUBLIC_URL=${PUBLIC_URL:-}
+      - PHONE_ALLOW=${PHONE_ALLOW:-}
+    restart: unless-stopped
