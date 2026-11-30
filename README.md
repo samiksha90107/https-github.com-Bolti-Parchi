@@ -49,7 +49,7 @@ The patient keeps an ordinary keypad phone. It only does what a basic phone can:
 1. **Doctor**: tap the Metformin sample ("subah, shaam aur raat": three calls a day), or speak. Check the read-back and tap **Verify and send**. The *Metfomol* sample shows the "Metformin or Metoprolol?" check.
 2. **Doctor → Amoxicillin → Stop** (tap twice): stopped and verified. Nothing reaches the patient before this.
 3. **Pharmacy**: give Metformin two dots. Patterns already in use are locked.
-4. **Next dose call**: Shanti's phone rings. Press the green key. The call opens with the stop notice, then each dose with the choices "1 ले ली, 2 बाद में, 3 नहीं ली". She speaks or presses a key. Every answer is repeated back ("आपने 1 दबाया, यानी: हाँ, ले ली। सही है?") and recorded only after a yes. Press 9 to hear a line again.
+4. **Next dose call**: Shanti's phone rings. Press the green key. The call opens by telling her every stopped medicine in one sentence (nothing to press), then each dose with the choices "1 ले ली, 2 बाद में, 3 नहीं ली". She speaks or presses a key. Every answer is repeated back ("आपने 1 दबाया, यानी: हाँ, ले ली। सही है?") and recorded only after a yes. Press 9 to hear a line again.
 5. **Shanti calls with a question** (Names → Bolti Parchi): "Raat ko kaunsi goli hai?" is answered from the verified prescription; "Sar dard hai…" goes to the pharmacist. The app never gives medical advice.
 6. **Missed doses**: two in a row and Ramesh's phone rings. The ASHA worker is called if he doesn't answer.
 7. **Noisy line**: low confidence or 5 s of silence gets "Maaf kijiye, phir se boliye" once, then keys only. Emergency words ("seene mein dard") get "Turant 108 par call kijiye" and alert the family.
@@ -68,7 +68,8 @@ The patient keeps an ordinary keypad phone. It only does what a basic phone can:
 
 - **Speech:** the browser's Web Speech API, behind one adapter. Swapping it for Bhashini covers all 22 scheduled languages.
 - **Safety:** the AI only reads dictation and classifies replies. Patients only ever hear fixed sentences filled in from the doctor-verified prescription.
-- **Patients:** Shanti and Sujata are demo patients. **+ Add patient** on the clinic page adds your own (name, own-script name, age, language, family member, ASHA worker). Settings can rename or remove a patient.
+- **Patients:** Shanti and Sujata are demo patients. **+ Add patient** on the clinic page adds your own (name, own-script name, age, language, family member, ASHA worker); a new patient starts with no medicines. Settings can rename or remove a patient.
+- **Next check-up:** the doctor sets the date on the Doctor card. The patient hears it once a day at the end of a call, in their own language ("याद रखिए, आपकी अगली जाँच मंगलवार, 15 दिसंबर को है।").
 - **Tests:** run `npm test` for about 700 automatic checks across all 13 languages.
 - **Rebuild:** `npm install && npm run build` regenerates `index.html` from `src/`.
 

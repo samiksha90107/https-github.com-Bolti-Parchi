@@ -265,6 +265,15 @@
   BP.food = (L, f) => (FOOD[L] || FOOD.en)[f] || '';
   BP.times = (L, arr) => { const n = arr.map((s) => BP.slotName(L, s)); const and = AND[L] || AND.en; return n.length > 1 ? n.slice(0, -1).join(BP.comma(L)) + ' ' + and + ' ' + n[n.length - 1] : n[0] || ''; };
   BP.comma = (L) => (L === 'ur' ? '، ' : ', ');
+  // "the one-dot tablet, the two-dot tablet and the three-dot tablet", in the call's language
+  BP.dotList = (L, ns) => { const n = ns.map((x) => BP.dots(L, x)); const and = AND[L] || AND.en; return n.length > 1 ? n.slice(0, -1).join(BP.comma(L)) + ' ' + and + ' ' + n[n.length - 1] : n[0] || ''; };
+  // Check-up date in the call's own language and calendar words, e.g. "सोमवार, 15 दिसंबर"
+  const LOCALE = { hing: 'en-IN' };
+  BP.visitDate = (L, iso) => {
+    const d = new Date(String(iso) + 'T12:00:00'); if (isNaN(d)) return String(iso || '');
+    const loc = LOCALE[L] || (BP.LANGS[L] && BP.LANGS[L].tts) || 'en-IN';
+    try { return new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long' }).format(d); } catch (e) { return d.toDateString(); }
+  };
   BP.instr = (L, m) => [BP.count(L, m.dose), BP.times(L, m.times), BP.food(L, m.food)].filter(Boolean).join(BP.comma(L));
   const BN_DIG = '০১২৩৪৫৬৭৮৯';
   const num = (L, n) => L === 'bn' ? String(n).replace(/\d/g, (d) => BN_DIG[d]) : String(n);
@@ -311,6 +320,18 @@
     stop: {
       hi: (p) => `ज़रूरी बात: ${BP.dots('hi', p.n)} अब बंद है, मत लीजिए।`, hing: (p) => `Zaroori baat: ${BP.dots('hing', p.n)} ab band hai, mat lijiye.`,
       bn: (p) => `জরুরি কথা: ${BP.dots('bn', p.n)}টা এখন বন্ধ, আর খাবেন না।`, en: (p) => `Important: the ${BP.dots('en', p.n)} is now stopped. Do not take it.`,
+    },
+    stopAll: {
+      hi: (p) => `ज़रूरी बात: ${BP.dotList('hi', p.ns)} अब बंद हैं, इन्हें मत लीजिए।`, hing: (p) => `Zaroori baat: ${BP.dotList('hing', p.ns)} ab band hain, inhein mat lijiye.`,
+      bn: (p) => `জরুরি কথা: ${BP.dotList('bn', p.ns)} এখন বন্ধ, এগুলো আর খাবেন না।`, en: (p) => `Important: the ${BP.dotList('en', p.ns).replace(/ and /, ' and the ').replace(/, /g, ', the ')} are now stopped. Do not take them.`,
+    },
+    visit: {
+      hi: (p) => `याद रखिए, आपकी अगली जाँच ${BP.visitDate('hi', p.date)} को है।`, hing: (p) => `Yaad rakhiye, aapki agli jaanch ${BP.visitDate('hing', p.date)} ko hai.`,
+      bn: (p) => `মনে রাখবেন, আপনার পরের চেকআপ ${BP.visitDate('bn', p.date)} তারিখে।`, en: (p) => `Remember, your next check-up is on ${BP.visitDate('en', p.date)}.`,
+    },
+    visitToday: {
+      hi: () => 'याद रखिए, आज आपकी जाँच है। डॉक्टर के पास ज़रूर जाइए।', hing: () => 'Yaad rakhiye, aaj aapki jaanch hai. Doctor ke paas zaroor jaiye.',
+      bn: () => 'মনে রাখবেন, আজ আপনার চেকআপ। ডাক্তারের কাছে অবশ্যই যাবেন।', en: () => 'Remember, your check-up is today. Please visit your doctor.',
     },
     change: {
       hi: (p) => `ज़रूरी बात: ${BP.dots('hi', p.n)} बदल गई है। अब ${BP.instr('hi', p.med)}।`, hing: (p) => `Zaroori baat: ${BP.dots('hing', p.n)} badal gayi hai. Ab ${BP.instr('hing', p.med)}.`,
@@ -450,7 +471,7 @@
   BP.addLang = function (code, d) {
     BP.LANGS[code] = { label: d.label, name: d.name, asr: d.asr, tts: d.tts, script: d.script, rtl: !!d.rtl };
     DOTFN[code] = d.dots; COUNT[code] = d.count; SLOT_AT[code] = d.slotAt; SLOT_NAME[code] = d.slotName; FOOD[code] = d.food; AND[code] = d.and;
-    const msgs = d.msg({ D: (n) => BP.dots(code, n), C: (x) => BP.count(code, x), I: (m) => BP.instr(code, m), SA: (sl) => SLOT_AT[code][sl] });
+    const msgs = d.msg({ D: (n) => BP.dots(code, n), C: (x) => BP.count(code, x), I: (m) => BP.instr(code, m), SA: (sl) => SLOT_AT[code][sl], DL: (ns) => BP.dotList(code, ns), VD: (iso) => BP.visitDate(code, iso) });
     for (const k of Object.keys(MSG)) if (msgs[k]) MSG[k][code] = msgs[k];
     for (const k of Object.keys(BP.UI)) if (d.ui[k]) BP.UI[k][code] = d.ui[k];
     BP.DEFAULT_SYN[code] = d.syn;

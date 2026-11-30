@@ -468,12 +468,15 @@
       if (ans !== 'answer') { this.noAnswer(c, due); return this.finish(c); }
       this.ui({ phase: 'talking', startedAt: Date.now() });
       let first = true;
-      for (const m of notices) { if (c.ended) break; await this.noticeStep(c, m, first); first = false; }
+      const stops = notices.filter((m) => m.notice === 'stop');
+      if (stops.length && !c.ended) { await this.stopNotice(c, stops, first); first = false; }
+      for (const m of notices.filter((x) => x.notice !== 'stop')) { if (c.ended) break; await this.noticeStep(c, m, first); first = false; }
       for (const m of due) { if (c.ended) break; await this.medStep(c, m, first); first = false; }
       if (c.hungUp) this.noAnswer(c, due.filter((m) => !c.doneIds.has(m.id)));
       else if (!c.ended) {
         const parts = [];
         if (c.lastTaken) parts.push(['good']);
+        parts.push(...this.visitPart(c, ev));
         if (!c.madeRecall) parts.push(['callAgain', BP.nextSlotAfter(medsOf(S, P.id), ev.day, ev.at.min)]);
         if (parts.length) await this.say(this.line(c, parts));
       }
@@ -579,6 +582,27 @@
           this.result(c, m, 'Missed'); return;
         }
       }
+    },
+    // Every stopped medicine in one sentence, said once. Nothing to press, nothing to confirm.
+    async stopNotice(c, stops, first) {
+      const ns = stops.map((m) => m.dotPattern);
+      const core = ns.length === 1 ? ['stop', { n: ns[0] }] : ['stopAll', { ns }];
+      await this.say(this.line(c, (first ? [['greet']] : []).concat([core])), { dots: ns[0], stopDots: ns, notice: 'stop' }, null);
+      if (c.ended) return;
+      commit((n) => {
+        for (const m of stops) { const x = n.meds.find((z) => z.id === m.id); if (x) { x.notice = null; x.noticeAck = 'told'; } }
+        addLog(n, c.P.id, 'Told ' + c.P.name + ' these are stopped: ' + stops.map((m) => m.name + ' (' + m.dotPattern + ' dots)').join(', '), 'ok'); tick(n, c.P.id, 'stop');
+      });
+      stops.forEach((m) => c.results.push({ name: m.name, dots: m.dotPattern, status: 'Told: stopped' }));
+    },
+    // "Your next check-up is on Tuesday, 15 December" — once a day, until the day itself.
+    visitPart(c, ev) {
+      const P = pat(S, c.P.id); if (!P || !P.nextVisit || P.visitTold === ev.day) return [];
+      const today = new Date(); today.setHours(12, 0, 0, 0); today.setDate(today.getDate() + ev.day);
+      const diff = Math.round((new Date(P.nextVisit + 'T12:00:00') - today) / 86400000);
+      if (!(diff >= 0)) return [];
+      commit((n) => { const x = pat(n, P.id); x.visitTold = ev.day; addLog(n, P.id, 'Told the next check-up date: ' + BP.visitDate('en', P.nextVisit), 'ok'); });
+      return diff === 0 ? [['visitToday']] : [['visit', { date: P.nextVisit }]];
     },
     async noticeStep(c, m, first) {
       const core = m.notice === 'stop' ? ['stop', { n: m.dotPattern }] : ['change', { n: m.dotPattern, med: m }];
@@ -713,10 +737,10 @@
         asha: { name: String(f.asha || '').trim() || 'ASHA worker', relation: 'ASHA worker', lang },
       });
       n.clocks[id] = { day: 0, min: 475 };
-      if (f.sample) n.meds.push(...seedMeds(id));
+      if (f.sample === true) n.meds.push(...seedMeds(id)); // a new patient starts with no medicines
       n.drafts[id] = [];
       n.pid = id;
-      addLog(n, id, 'Patient added' + (f.sample ? ' with sample medicines: Amlodipine (1 dot), Amoxicillin (3 dots)' : ''), 'ok');
+      addLog(n, id, 'Patient added with no medicines yet' + (f.sample === true ? ' (sample medicines added)' : ''), 'ok');
     });
     return id;
   }

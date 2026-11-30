@@ -232,7 +232,7 @@
     if (!ln) return html`<section className="card hears idle"><h2>What the patient hears</h2><p className="meta">Calls appear here as subtitles. Press “Next dose call” to ring ${P.name}'s phone.</p></section>`;
     const show = s.demo.gloss;
     return html`<section className="card hears" aria-live="polite"><h2>${who} hears</h2>
-      ${ln.dots ? html`<div className="vis"><${Dots} n=${ln.dots} size=${52} off=${ln.notice === 'stop'}/>${ln.notice === 'stop' ? null : html`<${Pills} n=${ln.count}/>`}<${Food} f=${ln.food}/></div>` : null}
+      ${ln.stopDots && ln.stopDots.length > 1 ? html`<div className="vis">${ln.stopDots.map((n) => html`<${Dots} key=${n} n=${n} size=${52} off=${true}/>`)}</div>` : ln.dots ? html`<div className="vis"><${Dots} n=${ln.dots} size=${52} off=${ln.notice === 'stop'}/>${ln.notice === 'stop' ? null : html`<${Pills} n=${ln.count}/>`}<${Food} f=${ln.food}/></div>` : null}
       ${Voice.engine(L) === 'text' ? html`<p className="novoice">${noVoice(L)}</p>` : null}
       <p className=${cx('say', lc(L))}>${ln.text || '…'}</p>${show && ln.gloss ? html`<p className="gloss">${ln.gloss}</p>` : null}
       ${k && k.phase === 'talking' && !k.emergency && k.ctx ? html`<ol className="opts" aria-label="Choices">${({ dose: [['1', 'taken'], ['2', 'later'], ['3', 'not']], yesno: [['1', 'yes'], ['2', 'no']], notice: [['1', 'understood']] }[k.ctx] || []).map(([n, key]) => html`<li key=${n}><b>${n}</b><span className=${lc(L)}>${BP.ui(key, L)}</span>${show && L !== 'en' ? html`<small>${BP.ui(key, 'en')}</small>` : null}</li>`)}</ol>` : null}
@@ -289,6 +289,15 @@
   }
 
   // ---------- The clinic page (computer or smartphone) ----------
+  const isoDay = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  function NextVisit({ P }) {
+    const L = LANGS[P.lang] ? P.lang : 'hing';
+    const set = (v) => commit((n) => { const p = pat(n, P.id); p.nextVisit = v || null; p.visitTold = null; X.addLog(n, P.id, v ? 'Next check-up set: ' + BP.visitDate('en', v) : 'Next check-up cleared', ''); });
+    return html`<div className="visit"><h3>Next check-up</h3>
+      <div className="row wrap"><input className="inp" type="date" aria-label="Next check-up date" min=${isoDay(0)} value=${P.nextVisit || ''} onChange=${(e) => set(e.target.value)}/>
+        ${[7, 15, 30].map((d) => html`<button key=${d} className="btn sm" onClick=${() => set(isoDay(d))}>In ${d} days</button>`)}${P.nextVisit ? html`<button className="btn sm" onClick=${() => set('')}>Clear</button>` : null}</div>
+      <p className="meta">${P.nextVisit ? html`${P.name} hears this once a day, at the end of a call: <span className=${lc(L)}>“${BP.say(L, 'visit', { date: P.nextVisit })}”</span>` : 'Not set. Pick a date and ' + P.name + ' is told it on the calls.'}</p></div>`;
+  }
   function Doctor({ s, P }) {
     const [text, setText] = useState(''); const [busy, setBusy] = useState(''); const [partial, setPartial] = useState(''); const [armed, setArmed] = useState(null); const [edit, setEdit] = useState(null);
     const drafts = s.drafts[P.id] || []; const meds = medsOf(s, P.id).filter((m) => m.verified);
@@ -323,8 +332,9 @@
       })}
       <h3>${P.name}'s medicines</h3>
       ${meds.map((m) => html`<div className=${cx('medrow', !m.active && 'stopped')} key=${m.id}><${Dots} n=${m.dotPattern} size=${30} off=${!m.active}/>
-        <div className="grow"><b>${m.name} ${m.strength != null ? m.strength + ' ' + m.unit : ''}</b><span className="meta">${BP.instr('en', m)}${m.days ? ' · ' + m.days + ' days' : ''} · ${!m.active ? (m.notice ? 'stopped, patient told on next call' : m.noticeAck === 'unconfirmed' ? 'stopped, not confirmed' : 'stopped, patient confirmed') : !m.dotPattern ? 'waiting for dots' : 'active'}</span></div>
+        <div className="grow"><b>${m.name} ${m.strength != null ? m.strength + ' ' + m.unit : ''}</b><span className="meta">${BP.instr('en', m)}${m.days ? ' · ' + m.days + ' days' : ''} · ${!m.active ? (m.notice ? 'stopped, patient told on next call' : m.noticeAck === 'unconfirmed' ? 'stopped, not confirmed' : m.noticeAck === 'told' ? 'stopped, patient told' : 'stopped, patient confirmed') : !m.dotPattern ? 'waiting for dots' : 'active'}</span></div>
         ${m.active ? html`<button className=${cx('btn sm', armed === m.id && 'danger')} onClick=${() => { if (armed === m.id) { stopMed(P.id, m.id); setArmed(null); X.toast(m.name + ' stopped'); } else { setArmed(m.id); setTimeout(() => setArmed(null), 4000); } }}>${armed === m.id ? 'Tap again: stop and verify' : 'Stop'}</button>` : null}</div>`)}
+      <${NextVisit} P=${P}/>
       <p className="meta">Nothing reaches the patient until the doctor verifies it.</p></section>`;
   }
   function Pharmacy({ s, P }) {
@@ -355,6 +365,7 @@
     return html`<section className="block" id="family"><h2>Family and ASHA</h2>
       <p className="meta">${P.caregiver.name} (${P.caregiver.relation.toLowerCase()}) gets a phone call when two doses in a row are missed, or in an emergency. ${P.asha.name} (ASHA) is called if there's no answer.</p>
       <p><b>Today:</b> ${today.length ? today.join(' · ') : 'no doses'}</p>
+      ${P.nextVisit ? html`<p><b>Next check-up:</b> ${BP.visitDate('en', P.nextVisit)}</p>` : null}
       <p><b>Last 7 days:</b> ${week.length ? taken + ' of ' + week.length + ' doses taken (' + Math.round((taken / week.length) * 100) + '%)' : 'no doses yet'} <span className="meta">— earlier days are sample data</span></p>
       ${al.map((a) => html`<p className="alert" key=${a.id}><b>${a.type === 'emergency' ? 'Emergency' : 'Missed doses'}</b> · ${when(a.at)} · called ${a.to}<br/><span className=${lc(P.caregiver.lang)}>${a.text}</span></p>`)}</section>`;
   }
@@ -362,7 +373,7 @@
     useNow(1000);
     const done = s.demo.done[P.id] || {}; const st = s.demo.started[P.id]; const fin = s.demo.finished[P.id];
     const HOW = {
-      dictate: ['Doctor reads a prescription', () => go('doctor')], verify: ['Doctor verifies it, and stops Amoxicillin', () => go('doctor')], dots: ['Pharmacist gives Metformin its dots', () => go('pharmacy')],
+      dictate: ['Doctor reads a prescription', () => go('doctor')], verify: [medsOf(s, P.id).some((m) => m.name === 'Amoxicillin' && m.verified) ? 'Doctor verifies it, and stops Amoxicillin' : 'Doctor verifies it, and stops a medicine', () => go('doctor')], dots: ['Pharmacist gives Metformin its dots', () => go('pharmacy')],
       dose: [P.name + ' answers the dose call', X.jump], stop: ['The call opens with the stop notice', X.jump], question: [P.name + ' calls with a question', () => questionCall(P.id)], missed: ['Two missed doses → family is called', X.jump],
     };
     const next = X.CHECK.find((c) => !done[c.k]); const busy = !!(s.ui.call || s.ui.cg || s.ui.qcall);
@@ -378,10 +389,10 @@
   const RELATIONS = ['Son', 'Daughter', 'Husband', 'Wife', 'Brother', 'Sister', 'Friend', 'Other'];
   const relOpts = (cur) => (RELATIONS.includes(cur) ? RELATIONS : [cur].concat(RELATIONS)).map((r) => html`<option key=${r} value=${r}>${r}</option>`);
   function AddPatient({ done }) {
-    const [f, setF] = useState({ name: '', script: '', age: '', gender: 'f', lang: 'hi', cgName: '', cgRel: 'Son', asha: '', phone: '', cgPhone: '', sample: true });
+    const [f, setF] = useState({ name: '', script: '', age: '', gender: 'f', lang: 'hi', cgName: '', cgRel: 'Son', asha: '', phone: '', cgPhone: '' });
     const up = (k) => (e) => { const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value; setF((o) => Object.assign({}, o, { [k]: v })); };
     const age = parseInt(f.age, 10); const ok = !!f.name.trim() && age > 0 && age < 121;
-    const add = () => { if (!ok) return; X.addPatient(f); X.toast(f.name.trim() + ' added. Calls will be in ' + LANGS[f.lang].name + '.'); done(); };
+    const add = () => { if (!ok) return; X.addPatient(f); X.toast(f.name.trim() + ' added with no medicines. Calls will be in ' + LANGS[f.lang].name + '. Add medicines on the Doctor card.'); done(); };
     return html`<div className="block more addp"><h3>Add a patient</h3>
       <div className="grid2">
         <label>Name<input className="inp" value=${f.name} placeholder="e.g. Kamla" onChange=${up('name')}/></label>
@@ -395,7 +406,7 @@
         ${phoneField('Phone number (optional)', f.phone, (v) => setF((o) => Object.assign({}, o, { phone: v })))}
         ${phoneField('Family member’s phone (optional)', f.cgPhone, (v) => setF((o) => Object.assign({}, o, { cgPhone: v })))}
       </div>
-      <label className="chk"><input type="checkbox" checked=${f.sample} onChange=${up('sample')}/> Start with sample medicines (Amlodipine, Amoxicillin), so “Try the full flow” works for this patient</label>
+      <p className="meta">The new patient starts with no medicines. Add them on the Doctor card after saving.</p>
       ${!ok && (f.name || f.age) ? html`<p className="meta">Add a name and an age from 1 to 120.</p>` : null}
       <div className="row wrap"><button className="btn primary" disabled=${!ok} onClick=${add}>Add patient</button><button className="btn" onClick=${done}>Cancel</button></div></div>`;
   }
@@ -506,7 +517,7 @@
               <button className="btn sm" disabled=${active} onClick=${() => setAdding(!adding)}>${adding ? 'Close' : '+ Add patient'}</button>
               <label className="row">Calls in <select className="inp" value=${P.lang} disabled=${active} onChange=${(e) => setLang(P.id, e.target.value)}>${Object.entries(LANGS).map(([k, v]) => html`<option key=${k} value=${k}>${v.name} · ${v.label}</option>`)}</select></label></div>
             ${adding ? html`<${AddPatient} done=${() => setAdding(false)}/>` : null}
-            <${Doctor} s=${s} P=${P}/><${Pharmacy} s=${s} P=${P}/><${Family} s=${s} P=${P}/><${More} s=${s} P=${P}/>
+            <${Doctor} key=${'d' + P.id} s=${s} P=${P}/><${Pharmacy} key=${'p' + P.id} s=${s} P=${P}/><${Family} key=${'f' + P.id} s=${s} P=${P}/><${More} key=${'m' + P.id} s=${s} P=${P}/>
           </section>
         </div>
       </main>`;

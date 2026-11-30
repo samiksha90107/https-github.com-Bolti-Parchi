@@ -3,7 +3,7 @@ const assert = require('assert');
 const NEW = { ta: /[஀-௿]/, te: /[ఀ-౿]/, mr: /[ऀ-ॿ]/, gu: /[઀-૿]/, kn: /[ಀ-೿]/, ml: /[ഀ-ൿ]/, pa: /[਀-੿]/, ur: /[؀-ۿ]/, or: /[଀-୿]/ };
 const med = { id: 'a', name: 'Metformin', dose: 1, times: ['morning', 'night'], food: 'after', dotPattern: 2, active: true, verified: true, startDay: 0, days: 30 };
 const meds = [med, { id: 'b', name: 'Amlodipine', dose: 1, times: ['morning'], food: 'any', dotPattern: 1, active: true, verified: true, startDay: -6, days: 30 }, { id: 'c', name: 'Amoxicillin', dose: 1, times: ['morning', 'night'], food: 'after', dotPattern: 3, active: false, verified: true, startDay: -3, days: 5 }];
-const P = { name: 'X', g: 'f', n: 2, dose: 1, food: 'before', slot: 'night', heard: 'abc', items: ['i1', 'i2'], med, text: 'reply', how: 'key', key: '1', ck: 'taken' };
+const P = { name: 'X', g: 'f', n: 2, dose: 1, food: 'before', slot: 'night', heard: 'abc', items: ['i1', 'i2'], med, text: 'reply', how: 'key', key: '1', ck: 'taken', ns: [3, 4], date: '2026-12-15' };
 let pass = 0, fail = 0; const bad = (L, m) => { fail++; console.log('FAIL', L, m); };
 for (const [L, re] of Object.entries(NEW)) {
   assert.ok(BP.LANGS[L], 'lang ' + L);
