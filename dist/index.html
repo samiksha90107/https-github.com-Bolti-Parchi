@@ -175,6 +175,7 @@ input.inp{width:100%}
 .realph{margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:var(--okbg)}
 .realph .meta{margin:4px 0 0}
 .more label .bad{color:#a12d1b;font-size:13px}
+.novoice{margin:6px 0 8px;padding:8px 10px;border-radius:8px;background:#fff4d6;color:#5a4100;font-size:14px;line-height:1.35;border:1px solid #f0d58a}
 
 </style>
 </head>
@@ -2352,7 +2353,17 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   function stopMed(pid, id) { commit((n) => { const m = n.meds.find((x) => x.id === id); m.active = false; m.notice = 'stop'; m.noticeAck = null; m.pending = null; X.addLog(n, pid, 'Doctor stopped and verified ' + m.name + ' → patient told on next call', 'ok'); X.tick(n, pid, 'verify'); }); }
   function assignDots(pid, id, k) { commit((n) => { if (n.meds.some((z) => z.pid === pid && z.dotPattern === k)) return; const m = n.meds.find((z) => z.id === id); m.dotPattern = k; X.addLog(n, pid, 'Pharmacist gave ' + m.name + ' ' + k + ' dot' + (k > 1 ? 's' : ''), 'ok'); X.tick(n, pid, 'dots'); }); }
   function sendReply(pid, qid, text) { commit((n) => { const q = n.questions.find((z) => z.id === qid); q.status = 'replied'; q.reply = text; X.addLog(n, pid, 'Pharmacist replied to a question', 'ok'); }); }
-  function setLang(pid, k) { commit((n) => { const p = pat(n, pid); p.lang = k; p.caregiver.lang = k; p.asha.lang = k; X.addLog(n, pid, 'Call language set to ' + LANGS[k].name, ''); }); }
+  // Browsers only speak languages they have a voice for (Chrome on Windows: usually Hindi and English;
+  // Microsoft Edge: natural voices for most Indian languages). Say so instead of going silent.
+  const noVoice = (L) => 'This browser has no ' + LANGS[L].name + ' voice, so the call shows as text only. Open the app in Microsoft Edge to hear ' + LANGS[L].name + '.';
+  // Voice replies need speech recognition (Chrome, Edge) and an allowed microphone.
+  const noVoiceReply = () => Ears.mode() !== 'none' ? null : Ears.blocked
+    ? 'Voice reply is off: the microphone is blocked. Click the lock icon in the address bar, allow the microphone, then reload. Until then, press 1, 2 or 3, or type the number.'
+    : 'Voice reply is not available in this browser. Press 1, 2 or 3 on the phone, or type the number. To answer by voice, open the app in Chrome or Microsoft Edge.';
+  function setLang(pid, k) {
+    commit((n) => { const p = pat(n, pid); p.lang = k; p.caregiver.lang = k; p.asha.lang = k; X.addLog(n, pid, 'Call language set to ' + LANGS[k].name, ''); });
+    if (Voice.engine(k) === 'text' && !X.get().demo.mute) X.toast(noVoice(k));
+  }
 
   // The patient phones Bolti Parchi to ask a question (an ordinary outgoing call).
   async function questionCall(pid) {
@@ -2483,15 +2494,16 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     const show = s.demo.gloss;
     return html`<section className="card hears" aria-live="polite"><h2>${who} hears</h2>
       ${ln.dots ? html`<div className="vis"><${Dots} n=${ln.dots} size=${52} off=${ln.notice === 'stop'}/>${ln.notice === 'stop' ? null : html`<${Pills} n=${ln.count}/>`}<${Food} f=${ln.food}/></div>` : null}
+      ${Voice.engine(L) === 'text' ? html`<p className="novoice">${noVoice(L)}</p>` : null}
       <p className=${cx('say', lc(L))}>${ln.text || '…'}</p>${show && ln.gloss ? html`<p className="gloss">${ln.gloss}</p>` : null}
       ${k && k.phase === 'talking' && !k.emergency && k.ctx ? html`<ol className="opts" aria-label="Choices">${({ dose: [['1', 'taken'], ['2', 'later'], ['3', 'not']], yesno: [['1', 'yes'], ['2', 'no']], notice: [['1', 'understood']] }[k.ctx] || []).map(([n, key]) => html`<li key=${n}><b>${n}</b><span className=${lc(L)}>${BP.ui(key, L)}</span>${show && L !== 'en' ? html`<small>${BP.ui(key, 'en')}</small>` : null}</li>`)}</ol>` : null}
       ${heard ? html`<p className="heard">${who} said: ${heard.silence ? '(silence)' : '“' + heard.text + '”'}${heard.conf != null && !heard.silence ? ' · confidence ' + heard.conf.toFixed(2) : ''}</p>` : null}
-      <div className="row wrap"><button className="btn sm" onClick=${() => ln.text && Voice.speak(ln.text, L)}>Replay</button><span className="meta">${hint}${Voice.engine(L) === 'text' ? ' No ' + LANGS[L].name + ' voice on this device.' : ''}</span></div></section>`;
+      <div className="row wrap"><button className="btn sm" onClick=${() => ln.text && Voice.speak(ln.text, L)}>Replay</button><span className="meta">${hint}</span></div></section>`;
   }
   function Says({ s, fn, sc, handsFree, stop }) {
     const k = s.ui.call, q = s.ui.qcall; const [typed, setTyped] = useState('');
     if (q && q.phase === 'talking' && q.waiting) {
-      return html`<section className="card says"><h2>${pat(s, q.pid).name} asks…</h2><p className="meta">Tap a question, speak, or type.</p>
+      return html`<section className="card says"><h2>${pat(s, q.pid).name} asks…</h2>${noVoiceReply() ? html`<p className="novoice">${noVoiceReply().replace('Press 1, 2 or 3 on the phone, or type the number', 'Tap a question or type it').replace('press 1, 2 or 3, or type the number', 'tap a question or type it')}</p>` : html`<p className="meta">Tap a question, speak, or type.</p>`}
         <div className="row wrap">${qsFor(q.L).map((t) => html`<button key=${t} className=${cx('chip', lc(q.L))} onClick=${() => questionAsked(t)}>${t}</button>`)}</div>
         <div className="row"><button className=${cx('btn sm', sc.qListening && 'live')} disabled=${Ears.mode() === 'none'} onClick=${fn.micAsk}>${sc.qListening ? 'Listening… tap to stop' : 'Speak'}</button><input className="inp grow" value=${typed} placeholder="Or type a question" onChange=${(e) => setTyped(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && typed.trim()) { questionAsked(typed.trim()); setTyped(''); } }}/></div></section>`;
     }
@@ -2501,8 +2513,9 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     const L = k.L; const say = (t) => { stop(); Engine.input({ via: 'voice', text: t, conf: 0.92 }); };
     const chips = simFor(L).filter(([, tag]) => tag === 'any' || tag === (k.ctx || 'dose'));
     const P2 = pat(s, k.pid); const first = (k.ctx === 'yesno' ? BP.ui('yes', L) : k.ctx === 'notice' ? BP.ui('understood', L) : BP.ui('taken', L));
+    const nvr = noVoiceReply();
     return html`<section className="card says"><h2>${P2.name} answers</h2>
-      ${k.keypad ? html`<p className="meta">The line is noisy, so only keys work now: press 1, 2 or 3 on the phone.</p>` : html`<ol className="ways">
+      ${k.keypad ? html`<p className="meta">The line is noisy, so only keys work now: press 1, 2 or 3 on the phone.</p>` : nvr ? html`<p className="novoice">${nvr}</p>` : html`<ol className="ways">
         <li><b>Say it.</b> ${sc.cListening ? html`<span className="live">Listening… <i className=${lc(L)}>${sc.cPartial || ''}</i></span>` : handsFree ? 'The phone listens after each question — just say ' : 'Press the green key (or Speak) and say '}${sc.cListening ? null : html`“<span className=${lc(L)}>${first}</span>”.`}</li>
         <li><b>Or press a key.</b> 1, 2 or 3 on the phone, or type the number.</li></ol>`}
       <div className="row wrap">${chips.map(([t]) => html`<button key=${t} className=${cx('chip', lc(L))} disabled=${k.keypad} onClick=${() => say(t)}>${t}</button>`)}<button className="chip" disabled=${k.keypad} onClick=${() => { stop(); Engine.input({ via: 'voice', silence: true }); }}>(silence)</button></div>
@@ -2528,6 +2541,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     return html`<section className="card ctrls">
       <div className="row wrap"><button className="btn primary grow" disabled=${busy} onClick=${X.jump}>Next dose call</button><button className="btn grow" disabled=${busy} onClick=${() => questionCall(P.id)}>${P.name} calls with a question</button></div>
       <div className="togs">${tog('noisy', 'Noisy line')}${tog('gloss', 'English subtitles')}${tog('mute', 'Mute voice')}${Ears.mode() === 'web' ? html`<label className="tog"><input type="checkbox" checked=${s.demo.handsfree !== false} onChange=${(e) => commit((n) => { n.demo.handsfree = e.target.checked; })}/>Hands-free listening</label>` : null}</div>
+      ${noVoiceReply() ? html`<p className="novoice">${noVoiceReply()}</p>` : null}
       <${RealPhone} s=${s} P=${P} busy=${busy}/>
       <div className="row wrap"><button className="btn sm" disabled=${busy} onClick=${() => Voice.check(L)}>Sound check</button>
         ${vs.length ? html`<select className="inp sm vsel" aria-label="Speaker voice" value=${(s.demo.voiceName || {})[L] || vs[0].name} onChange=${(e) => { Voice.failed = {}; const v = e.target.value; commit((n) => { n.demo.voiceName = Object.assign({}, n.demo.voiceName, { [L]: v }); }); }}>${vs.map((v) => html`<option key=${v.name} value=${v.name}>${Voice.rank(v) === 0 ? '★ ' : ''}${v.name}</option>`)}</select>` : null}</div>
